@@ -4,6 +4,8 @@ import os
 from sqlalchemy import create_engine
 from pathlib import Path
 from sqlalchemy.orm import Session
+from alembic import command
+from alembic.config import Config
 
 from job_tracker.domain import Status, Vacancy
 from job_tracker.schemas import ValidatedVacancy
@@ -36,12 +38,24 @@ def isolated_task_file(tmp_path) -> Path:
     return tmp_task
 
 @pytest.fixture
-def database_session():
-    engine = create_engine(os.getenv("TEST_DATABASE_URL"))
-
-    Base.metadata.create_all(engine)
+def database_session(setup_test_database):
+    engine = create_engine(setup_test_database)
 
     with Session(engine) as session:
         yield session
 
-    Base.metadata.drop_all(engine)
+    with engine.connect() as conn:
+        for table in reversed(Base.metadata.sorted_tables):
+            conn.execute(table.delete())
+        conn.commit()
+
+@pytest.fixture(scope="session")
+def setup_test_database():
+    test_url = os.getenv("TEST_DATABASE_URL")
+
+    alembic_cfg = Config("alembic.ini")
+    alembic_cfg.set_main_option("sqlalchemy.url", test_url)
+
+    command.upgrade(alembic_cfg, "head")
+
+    yield test_url
