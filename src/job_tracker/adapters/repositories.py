@@ -11,7 +11,7 @@ import os
 from job_tracker.adapters.mappers import to_vacancy
 from job_tracker.domain.exceptions import SourceError
 from job_tracker.domain.models import Status, Vacancy, Application, ApplicationStatus
-from job_tracker.domain.protocols import VacancySource, ApplicationSource, VacancyWriter, VacancyReader
+from job_tracker.domain.protocols import VacancyRepository, ApplicationRepository, VacancyWriter, VacancyReader
 from job_tracker.adapters.schemas import ValidatedVacancy
 from job_tracker.adapters.storage import StorageFormatError, read_json
 from job_tracker.adapters.orm import VacancyRow, ApplicationRow
@@ -70,19 +70,7 @@ class DatabaseVacancySource:
 
             return vacancies
 
-def make_vacancy_source(config: Literal["json", "fixed", "db"], path: Path | None = None) -> VacancySource:
-    """Фабирика Vacancy. Выбрать реализацию VacancySource по конфигурации"""
-    match config:
-        case "fixed":
-            return FixedSource()
-        case "json":
-            if path is None:
-                raise ValueError("для источника 'json' нужен путь к файлу")
-            return JsonFileSource(path)
-        case "db":
-            return DatabaseVacancySource()
-        case _:
-            raise ValueError("неизвестный источник")
+
 
 
 class DatabaseApplicationSource:
@@ -133,16 +121,13 @@ class DatabaseApplicationSource:
 
             return applications
 
-def make_application_source() -> ApplicationSource:
-    return DatabaseApplicationSource()
-
 
 class VacancyDatabaseWriter:
     """Источник вакансий из базы данных для записи в бд
     Нужен для того чтобы не ломать фабрику make_vacancy_source и
     все её источники
     """
-    def seed(self, vacancy: Vacancy) -> bool:
+    def add(self, vacancy: Vacancy) -> bool:
         with Session(engine) as session:
             try:
                 row = VacancyRow(
@@ -157,10 +142,6 @@ class VacancyDatabaseWriter:
             except IntegrityError as e:
                 session.rollback()
         return False
-
-
-def make_source_vacancy_writer() -> VacancyWriter:
-    return VacancyDatabaseWriter()
 
 
 class VacancyDatabaseReader:
@@ -201,5 +182,3 @@ class VacancyDatabaseReader:
             return vacancies
 
 
-def make_source_vacancy_reader() -> VacancyReader:
-    return VacancyDatabaseReader()

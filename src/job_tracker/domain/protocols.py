@@ -2,7 +2,7 @@ from typing import Protocol
 from job_tracker.domain.models import Vacancy, Application
 
 
-class VacancySource(Protocol):
+class VacancyRepository(Protocol):
     """Протокол получения вакансий
     Реализации возвращают готовые доменные объекты
     """
@@ -11,7 +11,7 @@ class VacancySource(Protocol):
 
 class VacancyWriter(Protocol):
     """Протокол записи вакансий в базу данных"""
-    def seed(self, vacancy: Vacancy) -> bool: ...
+    def add(self, vacancy: Vacancy) -> bool: ...
 
 class VacancyReader(Protocol):
     """Протокол сортировки (в будущем может заменить или стать частью VacancySource)"""
@@ -24,7 +24,7 @@ class VacancyReader(Protocol):
             offset: int = 0
     ) -> list[Vacancy]: ...
 
-class ApplicationSource(Protocol):
+class ApplicationRepository(Protocol):
     """Протокол для Application"""
     def get_by_id(self, vacancy_id: int) -> Application: ...
     def save(self, application: Application) -> None: ...

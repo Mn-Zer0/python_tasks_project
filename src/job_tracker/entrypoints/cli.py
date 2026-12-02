@@ -4,7 +4,7 @@ from rich.console import Console
 from rich.table import Table
 import logging
 
-from job_tracker.adapters.repositories import make_vacancy_source, make_application_source, make_source_vacancy_writer, make_source_vacancy_reader
+from job_tracker.entrypoints.factories import make_vacancy_source, make_application_source, make_source_vacancy_writer, make_source_vacancy_reader
 from job_tracker.domain.models import Application, ApplicationStatus, TransitionError, Vacancy
 from job_tracker.adapters.storage import read_json
 
