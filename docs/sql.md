@@ -1,0 +1,25 @@
+Без индекса
+"QUERY PLAN"
+"Seq Scan on vacancy  (cost=0.00..1042.00 rows=5063 width=35) (actual time=0.006..2.661 rows=5000 loops=1)"
+"  Filter: (salary = 100000)"
+"  Rows Removed by Filter: 45000"
+"  Buffers: shared hit=417"
+"Planning:"
+"  Buffers: shared hit=19"
+"Planning Time: 0.058 ms"
+"Execution Time: 2.832 ms"
+
+
+С индексом
+"QUERY PLAN"
+"Bitmap Heap Scan on vacancy  (cost=59.53..539.82 rows=5063 width=35) (actual time=0.198..0.833 rows=5000 loops=1)"
+"  Recheck Cond: (salary = 100000)"
+"  Heap Blocks: exact=417"
+"  Buffers: shared hit=417 read=6"
+"  ->  Bitmap Index Scan on idx_vacancy_salary  (cost=0.00..58.26 rows=5063 width=0) (actual time=0.159..0.159 rows=5000 loops=1)"
+"        Index Cond: (salary = 100000)"
+"        Buffers: shared read=6"
+"Planning:"
+"  Buffers: shared hit=32 read=1"
+"Planning Time: 0.415 ms"
+"Execution Time: 1.009 ms"
