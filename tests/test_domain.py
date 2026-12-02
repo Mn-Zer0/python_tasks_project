@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from job_tracker.application import to_vacancy
-from job_tracker.domain import Application, ApplicationStatus, DomainError, Status, TransitionError
+from job_tracker.domain1 import Application, ApplicationStatus, DomainError, Status, TransitionError
 from job_tracker.schemas import ValidatedVacancy
 
 # Тесты ValidatedVacancy (Pydantic модель)

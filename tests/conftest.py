@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from alembic import command
 from alembic.config import Config
 
-from job_tracker.domain import Status, Vacancy
+from job_tracker.domain1 import Status, Vacancy
 from job_tracker.schemas import ValidatedVacancy
 from job_tracker.db import Base
 

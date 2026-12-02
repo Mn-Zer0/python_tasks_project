@@ -2,7 +2,7 @@ import re
 
 from pydantic import BaseModel, Field, field_validator
 
-from .domain import Status
+from .domain1 import Status
 
 
 class ValidatedVacancy(BaseModel):

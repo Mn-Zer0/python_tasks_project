@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 import os
 
 from .application import to_vacancy
-from .domain import SourceError, Status, Vacancy, VacancySource, ApplicationSource, Application, ApplicationStatus, \
+from .domain1 import SourceError, Status, Vacancy, VacancySource, ApplicationSource, Application, ApplicationStatus, \
     VacancyWriter, VacancyReader
 from .schemas import ValidatedVacancy
 from .storage import StorageFormatError, read_json

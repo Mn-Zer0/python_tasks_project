@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 from .application import filter_records, is_rule
-from .domain import Application, ApplicationStatus, SourceError, VacancySource
+from .domain1 import Application, ApplicationStatus, SourceError, VacancySource
 from .sources import make_vacancy_source
 
 file = Path(__file__).parent / "task.json"

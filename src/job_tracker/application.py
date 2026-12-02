@@ -1,4 +1,4 @@
-from .domain import Vacancy
+from .domain1 import Vacancy
 from .schemas import ValidatedVacancy
 
 

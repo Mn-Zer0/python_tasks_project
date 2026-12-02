@@ -5,7 +5,7 @@ from rich.table import Table
 import logging
 
 from .sources import make_vacancy_source, make_application_source, make_source_vacancy_writer, make_source_vacancy_reader
-from .domain import Application, ApplicationStatus, TransitionError, Vacancy
+from .domain1 import Application, ApplicationStatus, TransitionError, Vacancy
 from .storage import read_json
 
 app = typer.Typer(help="Трекер поиска работы")

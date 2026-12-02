@@ -1,6 +1,6 @@
 import pytest
 from sqlalchemy import select
-from job_tracker.domain import Status
+from job_tracker.domain1 import Status
 
 from job_tracker.db import VacancyRow, ApplicationRow
 
