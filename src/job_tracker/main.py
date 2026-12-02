@@ -1,9 +1,11 @@
 import sys
 from pathlib import Path
 
-from .application import filter_records, is_rule
-from .domain1 import Application, ApplicationStatus, SourceError, VacancySource
-from .sources import make_vacancy_source
+from job_tracker.adapters.mappers import filter_records, is_rule
+from job_tracker.domain.models import Application, ApplicationStatus
+from job_tracker.domain.protocols import VacancySource
+from job_tracker.domain.exceptions import SourceError
+from job_tracker.adapters.repositories import make_vacancy_source
 
 file = Path(__file__).parent / "task.json"
 
@@ -25,7 +27,7 @@ def main() -> None:
     else:
         print("Записи не найдены")
 
-    app = Application(id=1)
+    app = Application(id=1, vacancy_id=1)
     app.move_to(ApplicationStatus.APPLIED)
 
 
