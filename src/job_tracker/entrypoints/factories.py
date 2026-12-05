@@ -1,9 +1,16 @@
 from pathlib import Path
 from typing import Literal
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from dotenv import load_dotenv
+import os
 
 from job_tracker.domain.protocols import VacancyRepository, ApplicationRepository, VacancyWriter, VacancyReader
 from job_tracker.adapters.repositories import FixedSource, JsonFileSource, DatabaseVacancySource, DatabaseApplicationSource, VacancyDatabaseWriter, VacancyDatabaseReader
 
+load_dotenv()
+engine = create_engine(os.getenv("DATABASE_URL"))
+SessionLocal = sessionmaker(bind=engine)
 
 def make_vacancy_source(config: Literal["json", "fixed", "db"], path: Path | None = None) -> VacancyRepository:
     """Фабирика Vacancy. Выбрать реализацию VacancySource по конфигурации"""
@@ -20,10 +27,13 @@ def make_vacancy_source(config: Literal["json", "fixed", "db"], path: Path | Non
             raise ValueError("неизвестный источник")
 
 def make_application_source() -> ApplicationRepository:
-    return DatabaseApplicationSource()
+    session = SessionLocal()
+    return DatabaseApplicationSource(session)
 
 def make_source_vacancy_writer() -> VacancyWriter:
-    return VacancyDatabaseWriter()
+    session = SessionLocal()
+    return VacancyDatabaseWriter(session)
 
 def make_source_vacancy_reader() -> VacancyReader:
-    return VacancyDatabaseReader()
+    session = SessionLocal()
+    return VacancyDatabaseReader(session)

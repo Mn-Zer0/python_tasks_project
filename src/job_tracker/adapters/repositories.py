@@ -17,7 +17,8 @@ from job_tracker.adapters.storage import StorageFormatError, read_json
 from job_tracker.adapters.orm import VacancyRow, ApplicationRow
 
 load_dotenv()
-engine = create_engine(os.getenv("DATABASE_URL"))
+# engine = create_engine(os.getenv("DATABASE_URL"))
+
 
 class FixedSource:
     """Фиксированный источник вакансий"""
@@ -27,6 +28,7 @@ class FixedSource:
             Vacancy(id=1, title="Python", salary=120000, status=Status.OPEN),
             Vacancy(id=2, title="Java", salary=150000, status=Status.CLOSED),
         ]
+
 
 class JsonFileSource:
     """Источник вакансий из JSON-файла.
@@ -48,6 +50,7 @@ class JsonFileSource:
             raise SourceError(f"Не удалось прочитать {self._path}: {e}") from e
         except ValidationError as e:
             raise SourceError(f"Данные в {self._path} не прошли валидацию: {e}") from e
+
 
 class DatabaseVacancySource:
     """Источник вакансий из базы данных"""
@@ -71,55 +74,54 @@ class DatabaseVacancySource:
             return vacancies
 
 
-
-
 class DatabaseApplicationSource:
     """Источник application из базы данных"""
-    def get_by_id(self, vacancy_id: int) -> Application | None:
-        with Session(engine) as session:
-            r = select(ApplicationRow).where(ApplicationRow.vacancy_id == vacancy_id)
-            row = session.scalars(r).first()
 
-            if row is not None:
-                a = Application(
-                    id=row.id,
-                    vacancy_id=row.vacancy_id,
-                    status=ApplicationStatus(row.status)
-                )
-                return a
-            return None
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get_by_id(self, vacancy_id: int) -> Application | None:
+        r = select(ApplicationRow).where(ApplicationRow.vacancy_id == vacancy_id)
+        row = self._session.scalars(r).first()
+
+        if row is not None:
+            a = Application(
+                id=row.id,
+                vacancy_id=row.vacancy_id,
+                status=ApplicationStatus(row.status)
+            )
+            return a
+        return None
 
     def save(self, application: Application) -> None:
-        with Session(engine) as session:
-            r = select(ApplicationRow).where(ApplicationRow.vacancy_id == application.vacancy_id)
-            result = session.scalars(r).first()
-            if result is not None:
-                result.status = application.status
-            else:
-                row = ApplicationRow(
-                    vacancy_id=application.vacancy_id,
-                    status=application.status
-                )
-                session.add(row)
-            session.commit()
+        r = select(ApplicationRow).where(ApplicationRow.vacancy_id == application.vacancy_id)
+        result = self._session.scalars(r).first()
+        if result is not None:
+            result.status = application.status
+        else:
+            row = ApplicationRow(
+                vacancy_id=application.vacancy_id,
+                status=application.status
+            )
+            self._session.add(row)
+        self._session.commit()
 
     def fetch(self) -> list[Application]:
-        with Session(engine) as session:
-            r = select(ApplicationRow)
-            result = session.scalars(r)
-            rows = result.all()
+        r = select(ApplicationRow)
+        result = self._session.scalars(r)
+        rows = result.all()
 
-            applications = []
+        applications = []
 
-            for row in rows:
-                a = Application(
-                    id=row.id,
-                    vacancy_id=row.vacancy_id,
-                    status=ApplicationStatus(row.status)
-                )
-                applications.append(a)
+        for row in rows:
+            a = Application(
+                id=row.id,
+                vacancy_id=row.vacancy_id,
+                status=ApplicationStatus(row.status)
+            )
+            applications.append(a)
 
-            return applications
+        return applications
 
 
 class VacancyDatabaseWriter:
@@ -127,25 +129,31 @@ class VacancyDatabaseWriter:
     Нужен для того чтобы не ломать фабрику make_vacancy_source и
     все её источники
     """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
     def add(self, vacancy: Vacancy) -> bool:
-        with Session(engine) as session:
-            try:
-                row = VacancyRow(
-                    id=vacancy.id,
-                    title=vacancy.title,
-                    salary=vacancy.salary,
-                    status=Status(vacancy.status)
-                )
-                session.add(row)
-                session.commit()
-                return True
-            except IntegrityError as e:
-                session.rollback()
+        try:
+            row = VacancyRow(
+                id=vacancy.id,
+                title=vacancy.title,
+                salary=vacancy.salary,
+                status=Status(vacancy.status)
+            )
+            self._session.add(row)
+            self._session.commit()
+            return True
+        except IntegrityError as e:
+                self._session.rollback()
         return False
 
 
 class VacancyDatabaseReader:
     """Источник вакансий из базы данных, возвращает отсортированные вакансии"""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
 
     def fetch(self,
               status: str | None = None,
@@ -154,31 +162,30 @@ class VacancyDatabaseReader:
               limit: int = 10,
               offset: int = 0
               ) -> list[Vacancy]:
-        with Session(engine) as session:
-            r = select(VacancyRow)
+        r = select(VacancyRow)
 
-            if status is not None:
-                r = r.where(VacancyRow.status == status)
+        if status is not None:
+            r = r.where(VacancyRow.status == status)
 
-            column = getattr(VacancyRow, sort_by)
-            direction = getattr(column, order)()
+        column = getattr(VacancyRow, sort_by)
+        direction = getattr(column, order)()
 
-            r = r.order_by(direction, VacancyRow.id.asc())
-            r = r.limit(limit).offset(offset)
+        r = r.order_by(direction, VacancyRow.id.asc())
+        r = r.limit(limit).offset(offset)
 
-            rows = session.scalars(r).all()
+        rows = self._session.scalars(r).all()
 
-            vacancies = []
+        vacancies = []
 
-            for row in rows:
-                v = Vacancy(
-                    id = row.id,
-                    title = row.title,
-                    salary = row.salary,
-                    status = Status(row.status)
-                )
-                vacancies.append(v)
+        for row in rows:
+            v = Vacancy(
+                id = row.id,
+                title = row.title,
+                salary = row.salary,
+                status = Status(row.status)
+            )
+            vacancies.append(v)
 
-            return vacancies
+        return vacancies
 
 

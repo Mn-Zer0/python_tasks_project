@@ -7,6 +7,7 @@ import logging
 from job_tracker.entrypoints.factories import make_vacancy_source, make_application_source, make_source_vacancy_writer, make_source_vacancy_reader
 from job_tracker.domain.models import Application, ApplicationStatus, TransitionError, Vacancy
 from job_tracker.adapters.storage import read_json
+from job_tracker.services.application_service import change_application_status
 
 app = typer.Typer(help="Трекер поиска работы")
 console = Console()
@@ -81,15 +82,14 @@ def move_status(vacancy_id: int, new_status: ApplicationStatus):
     """Изменение статуса application"""
     source = make_application_source()
 
-    status_app = source.get_by_id(vacancy_id)
-
     try:
-        status_app.move_to(new_status)
-        source.save(status_app)
-
-        log.info("Новый статус: %s", status_app.status)
+        result = change_application_status(source, vacancy_id, new_status)
+        console.print(f"Новый статус: {result.status}")
     except TransitionError as e:
-        err_console.print(e)
+        err_console.print(f"Ошибка перехода: {e}")
+        raise typer.Exit(code=1)
+    except Exception as e:
+        err_console.print(f"Ошибка: {e}")
         raise typer.Exit(code=1)
 
 @app.command("seed_vacancies")
