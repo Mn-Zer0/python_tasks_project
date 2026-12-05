@@ -54,24 +54,27 @@ class JsonFileSource:
 
 class DatabaseVacancySource:
     """Источник вакансий из базы данных"""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
     def fetch(self) -> list[Vacancy]:
         vacancies = []
 
-        with Session(engine) as session:
-            r = select(VacancyRow)
-            result = session.scalars(r)
-            rows = result.all()
+        r = select(VacancyRow)
+        result = self._session.scalars(r)
+        rows = result.all()
 
-            for row in rows:
-                v = Vacancy(
-                    id=row.id,
-                    title=row.title,
-                    salary=row.salary,
-                    status=Status(row.status)
-                )
-                vacancies.append(v)
+        for row in rows:
+            v = Vacancy(
+                id=row.id,
+                title=row.title,
+                salary=row.salary,
+                status=Status(row.status)
+            )
+            vacancies.append(v)
 
-            return vacancies
+        return vacancies
 
 
 class DatabaseApplicationSource:
@@ -104,7 +107,7 @@ class DatabaseApplicationSource:
                 status=application.status
             )
             self._session.add(row)
-        self._session.commit()
+        self._session.flush()
 
     def fetch(self) -> list[Application]:
         r = select(ApplicationRow)
@@ -142,7 +145,7 @@ class VacancyDatabaseWriter:
                 status=Status(vacancy.status)
             )
             self._session.add(row)
-            self._session.commit()
+            self._session.flush()
             return True
         except IntegrityError as e:
                 self._session.rollback()

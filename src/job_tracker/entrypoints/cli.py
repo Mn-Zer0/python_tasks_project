@@ -8,6 +8,8 @@ from job_tracker.entrypoints.factories import make_vacancy_source, make_applicat
 from job_tracker.domain.models import Application, ApplicationStatus, TransitionError, Vacancy
 from job_tracker.adapters.storage import read_json
 from job_tracker.services.application_service import change_application_status
+from job_tracker.entrypoints.factories import make_uow
+
 
 app = typer.Typer(help="Трекер поиска работы")
 console = Console()
@@ -80,11 +82,11 @@ def get_list_applications(
 @app.command("application_move")
 def move_status(vacancy_id: int, new_status: ApplicationStatus):
     """Изменение статуса application"""
-    source = make_application_source()
+    uow = make_uow()  # <-- Создаем UoW
 
     try:
-        result = change_application_status(source, vacancy_id, new_status)
-        console.print(f"Новый статус: {result.status}")
+        result = change_application_status(uow, vacancy_id, new_status)
+        console.print(f"Успех! Новый статус: {result.status}")
     except TransitionError as e:
         err_console.print(f"Ошибка перехода: {e}")
         raise typer.Exit(code=1)
@@ -110,7 +112,7 @@ def seed_vacancies(file: Path):
             status=v["status"]
         )
 
-        if writer.seed(vacancy):
+        if writer.add(vacancy):
             added += 1
         else:
             skipped += 1

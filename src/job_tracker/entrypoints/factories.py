@@ -5,8 +5,10 @@ from sqlalchemy.orm import sessionmaker
 from dotenv import load_dotenv
 import os
 
-from job_tracker.domain.protocols import VacancyRepository, ApplicationRepository, VacancyWriter, VacancyReader
+from job_tracker.domain.protocols import VacancyRepository, ApplicationRepository, VacancyWriter, VacancyReader, UnitOfWork
 from job_tracker.adapters.repositories import FixedSource, JsonFileSource, DatabaseVacancySource, DatabaseApplicationSource, VacancyDatabaseWriter, VacancyDatabaseReader
+from job_tracker.adapters.uow import SqlAlchemyUnitOfWork
+
 
 load_dotenv()
 engine = create_engine(os.getenv("DATABASE_URL"))
@@ -37,3 +39,6 @@ def make_source_vacancy_writer() -> VacancyWriter:
 def make_source_vacancy_reader() -> VacancyReader:
     session = SessionLocal()
     return VacancyDatabaseReader(session)
+
+def make_uow() -> UnitOfWork:
+    return SqlAlchemyUnitOfWork(SessionLocal)
