@@ -8,6 +8,7 @@ import os
 from job_tracker.domain.protocols import VacancyRepository, ApplicationRepository, VacancyWriter, VacancyReader, UnitOfWork
 from job_tracker.adapters.repositories import FixedSource, JsonFileSource, DatabaseVacancySource, DatabaseApplicationSource, VacancyDatabaseWriter, VacancyDatabaseReader
 from job_tracker.adapters.uow import SqlAlchemyUnitOfWork
+from job_tracker.domain.dispatcher import Dispatcher
 
 
 load_dotenv()
@@ -24,7 +25,7 @@ def make_vacancy_source(config: Literal["json", "fixed", "db"], path: Path | Non
                 raise ValueError("для источника 'json' нужен путь к файлу")
             return JsonFileSource(path)
         case "db":
-            return DatabaseVacancySource()
+            return DatabaseVacancySource(SessionLocal())
         case _:
             raise ValueError("неизвестный источник")
 
@@ -40,5 +41,5 @@ def make_source_vacancy_reader() -> VacancyReader:
     session = SessionLocal()
     return VacancyDatabaseReader(session)
 
-def make_uow() -> UnitOfWork:
-    return SqlAlchemyUnitOfWork(SessionLocal)
+def make_uow(dispatcher: Dispatcher) -> UnitOfWork:
+    return SqlAlchemyUnitOfWork(SessionLocal, dispatcher)
