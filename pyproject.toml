@@ -8,11 +8,18 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
+    "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.3",
+    "python-dotenv>=1.2.4",
+    "rich>=15.0.0",
+    "sqlalchemy>=2.1.9",
+    "typer>=0.29.1",
 ]
 
 [project.scripts]
 job_tracker = "job_tracker.main:main"
+job_tracker_cli = "job_tracker.cli:app"
 
 [tool.ruff]
 line-length = 100
@@ -32,13 +39,17 @@ check_untyped_defs = true
 
 [[tool.mypy.overrides]]
 module = ["job_tracker.domain", "job_tracker.schemas"]
-
 disallow_untyped_defs = true      # все функции должны иметь аннотации
 disallow_incomplete_defs = true   # аннотации должны быть полными
 disallow_untyped_calls = true     # нельзя вызывать функции без аннотаций
 disallow_any_generics = true      # нельзя использовать "голый" list, dict без параметров
 warn_return_any = true            # предупреждать, если возвращается Any
 strict_equality = true            # строгая проверка на равенство
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --cov=job_tracker --cov-report=term-missing"
+markers = ["integration: тесты с настоящей БД и отдельными процессами"]
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
@@ -48,5 +59,7 @@ build-backend = "uv_build"
 dev = [
     "mypy>=2.4.1",
     "pre-commit>=4.6.2",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.3",
 ]

@@ -1,0 +1,194 @@
+from pathlib import Path
+from typing import Literal
+
+from pydantic import ValidationError
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from dotenv import load_dotenv
+import os
+
+from job_tracker.adapters.mappers import to_vacancy
+from job_tracker.domain.exceptions import SourceError
+from job_tracker.domain.models import Status, Vacancy, Application, ApplicationStatus
+from job_tracker.domain.protocols import VacancyRepository, ApplicationRepository, VacancyWriter, VacancyReader
+from job_tracker.adapters.schemas import ValidatedVacancy
+from job_tracker.adapters.storage import StorageFormatError, read_json
+from job_tracker.adapters.orm import VacancyRow, ApplicationRow
+
+load_dotenv()
+# engine = create_engine(os.getenv("DATABASE_URL"))
+
+
+class FixedSource:
+    """Фиксированный источник вакансий"""
+
+    def fetch(self) -> list[Vacancy]:
+        return [
+            Vacancy(id=1, title="Python", salary=120000, status=Status.OPEN),
+            Vacancy(id=2, title="Java", salary=150000, status=Status.CLOSED),
+        ]
+
+
+class JsonFileSource:
+    """Источник вакансий из JSON-файла.
+    Читает данные, валидирует через ValidatedVacancy и возвращает
+    доменные объекты
+    """
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def fetch(self) -> list[Vacancy]:
+        try:
+            data = read_json(self._path)
+            raw_vacancies = [ValidatedVacancy(**record) for record in data]
+            vacancies = [to_vacancy(i) for i in raw_vacancies]
+
+            return vacancies
+        except StorageFormatError as e:
+            raise SourceError(f"Не удалось прочитать {self._path}: {e}") from e
+        except ValidationError as e:
+            raise SourceError(f"Данные в {self._path} не прошли валидацию: {e}") from e
+
+
+class DatabaseVacancySource:
+    """Источник вакансий из базы данных"""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def fetch(self) -> list[Vacancy]:
+        vacancies = []
+
+        r = select(VacancyRow)
+        result = self._session.scalars(r)
+        rows = result.all()
+
+        for row in rows:
+            v = Vacancy(
+                id=row.id,
+                title=row.title,
+                salary=row.salary,
+                status=Status(row.status)
+            )
+            vacancies.append(v)
+
+        return vacancies
+
+
+class DatabaseApplicationSource:
+    """Источник application из базы данных"""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get_by_id(self, vacancy_id: int) -> Application | None:
+        r = select(ApplicationRow).where(ApplicationRow.vacancy_id == vacancy_id)
+        row = self._session.scalars(r).first()
+
+        if row is not None:
+            a = Application(
+                id=row.id,
+                vacancy_id=row.vacancy_id,
+                status=ApplicationStatus(row.status)
+            )
+            return a
+        return None
+
+    def save(self, application: Application) -> None:
+        r = select(ApplicationRow).where(ApplicationRow.vacancy_id == application.vacancy_id)
+        result = self._session.scalars(r).first()
+        if result is not None:
+            result.status = application.status
+        else:
+            row = ApplicationRow(
+                vacancy_id=application.vacancy_id,
+                status=application.status
+            )
+            self._session.add(row)
+        self._session.flush()
+
+    def fetch(self) -> list[Application]:
+        r = select(ApplicationRow)
+        result = self._session.scalars(r)
+        rows = result.all()
+
+        applications = []
+
+        for row in rows:
+            a = Application(
+                id=row.id,
+                vacancy_id=row.vacancy_id,
+                status=ApplicationStatus(row.status)
+            )
+            applications.append(a)
+
+        return applications
+
+
+class VacancyDatabaseWriter:
+    """Источник вакансий из базы данных для записи в бд
+    Нужен для того чтобы не ломать фабрику make_vacancy_source и
+    все её источники
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, vacancy: Vacancy) -> bool:
+        try:
+            row = VacancyRow(
+                id=vacancy.id,
+                title=vacancy.title,
+                salary=vacancy.salary,
+                status=Status(vacancy.status)
+            )
+            self._session.add(row)
+            self._session.flush()
+            return True
+        except IntegrityError as e:
+                self._session.rollback()
+        return False
+
+
+class VacancyDatabaseReader:
+    """Источник вакансий из базы данных, возвращает отсортированные вакансии"""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def fetch(self,
+              status: str | None = None,
+              sort_by: str = "id",
+              order: str = "asc",
+              limit: int = 10,
+              offset: int = 0
+              ) -> list[Vacancy]:
+        r = select(VacancyRow)
+
+        if status is not None:
+            r = r.where(VacancyRow.status == status)
+
+        column = getattr(VacancyRow, sort_by)
+        direction = getattr(column, order)()
+
+        r = r.order_by(direction, VacancyRow.id.asc())
+        r = r.limit(limit).offset(offset)
+
+        rows = self._session.scalars(r).all()
+
+        vacancies = []
+
+        for row in rows:
+            v = Vacancy(
+                id = row.id,
+                title = row.title,
+                salary = row.salary,
+                status = Status(row.status)
+            )
+            vacancies.append(v)
+
+        return vacancies
+
+
